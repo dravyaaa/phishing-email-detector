@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Phishing Email Detector</title>
+<style>
+  :root { --bg:#0f172a; --card:#111c33; --ink:#e2e8f0; --muted:#94a3b8; --line:#23314f;
+          --safe:#22c55e; --phish:#ef4444; --accent:#3b82f6; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:16px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif; background:var(--bg); color:var(--ink); }
+  main { max-width:820px; margin:0 auto; padding:32px 20px 48px; }
+  h1 { margin:0 0 4px; font-size:28px; }
+  .sub { color:var(--muted); margin:0 0 24px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:20px; }
+  textarea { width:100%; min-height:220px; resize:vertical; background:#0b1426; color:var(--ink);
+             border:1px solid var(--line); border-radius:10px; padding:12px; font:inherit; }
+  textarea:focus { outline:2px solid var(--accent); border-color:transparent; }
+  .row { display:flex; gap:10px; flex-wrap:wrap; margin-top:12px; align-items:center; }
+  button { font:inherit; border-radius:10px; border:1px solid var(--line); background:#1a2744; color:var(--ink);
+           padding:8px 14px; cursor:pointer; }
+  button.primary { background:var(--accent); border-color:var(--accent); font-weight:600; padding:10px 20px; }
+  button:disabled { opacity:.5; cursor:wait; }
+  .ex { font-size:14px; }
+  #status { color:var(--muted); font-size:14px; margin-left:auto; }
+  #result { margin-top:20px; display:none; }
+  .verdict { font-size:22px; font-weight:700; margin-bottom:10px; }
+  .bar { height:14px; border-radius:7px; background:#1a2744; overflow:hidden; }
+  .fill { height:100%; width:0; transition:width .4s ease; }
+  .legend { display:flex; justify-content:space-between; color:var(--muted); font-size:14px; margin-top:6px; }
+  footer { color:var(--muted); font-size:13px; margin-top:28px; }
+  a { color:#93c5fd; }
+</style>
+</head>
+<body>
+<main>
+  <h1>🎣 Phishing Email Detector</h1>
+  <p class="sub">DistilRoBERTa fine-tuned on ~17.5k labelled emails. The model runs <strong>entirely in your browser</strong>, so nothing you paste leaves your device.</p>
+
+  <div class="card">
+    <textarea id="email" placeholder="Paste an email body here…"></textarea>
+    <div class="row">
+      <button class="primary" id="go" disabled>Check email</button>
+      <button class="ex" data-ex="0">Bank scam</button>
+      <button class="ex" data-ex="1">Prize scam</button>
+      <button class="ex" data-ex="2">Recruiter</button>
+      <button class="ex" data-ex="3">Team note</button>
+      <span id="status">Loading model (~80 MB, first visit only)…</span>
+    </div>
+
+    <div id="result">
+      <div class="verdict" id="verdict"></div>
+      <div class="bar"><div class="fill" id="fill"></div></div>
+      <div class="legend"><span>safe</span><span id="pct"></span><span>phishing</span></div>
+    </div>
+  </div>
+
+  <footer>
+    Model: <a href="https://huggingface.co/__MODEL_REPO__" target="_blank">__MODEL_REPO__</a> ·
+    Code: <a href="https://github.com/dravyaaa/phishing-email-detector" target="_blank">GitHub</a> ·
+    Test accuracy 98.6% on held-out data. Research demo, not a production filter. Trained mostly on older (2000s) emails, so modern phishing may slip through.
+  </footer>
+</main>
+
+<script type="module">
+  import { pipeline } from "https://cdn.jsdelivr.net/npm/@huggingface/transformers@3";
+
+  const EXAMPLES = [
+    "Dear customer, your account has been suspended due to unusual activity. Verify your identity within 24 hours at http://secure-login-update.com or your account will be permanently closed.",
+    "CONGRATULATIONS!!! You have been selected to receive a $1,000 gift card. Click here to claim your reward now, limited time only!",
+    "Hi, thanks for applying to the Software Engineer role. Are you free Tuesday at 2pm ET for a 30 minute intro call with the hiring manager?",
+    "Reminder: the sprint retro moved to Thursday. Please add your notes to the shared doc before then.",
+  ];
+
+  const $ = (id) => document.getElementById(id);
+  let classifier;
+
+  document.querySelectorAll("button[data-ex]").forEach((b) =>
+    b.addEventListener("click", () => { $("email").value = EXAMPLES[+b.dataset.ex]; if (classifier) run(); }));
+
+  async function run() {
+    const text = $("email").value.trim();
+    if (!text) return;
+    $("go").disabled = true; $("status").textContent = "Thinking…";
+    const out = await classifier(text, { top_k: 2 });
+    const p = (out.find((o) => o.label === "phishing") || { score: 0 }).score;
+    const phish = p >= 0.5;
+    $("result").style.display = "block";
+    $("verdict").textContent = phish ? "🚩 Likely phishing" : "✅ Looks safe";
+    $("verdict").style.color = phish ? "var(--phish)" : "var(--safe)";
+    $("fill").style.width = `${(p * 100).toFixed(1)}%`;
+    $("fill").style.background = phish ? "var(--phish)" : "var(--safe)";
+    $("pct").textContent = `${(p * 100).toFixed(1)}% phishing`;
+    $("go").disabled = false; $("status").textContent = "Ready";
+  }
+  $("go").addEventListener("click", run);
+
+  try {
+    classifier = await pipeline("text-classification", "__MODEL_REPO__", {
+      dtype: "q8",
+      progress_callback: (e) => {
+        if (e.status === "progress" && e.file?.endsWith(".onnx"))
+          $("status").textContent = `Loading model… ${Math.round(e.progress)}%`;
+      },
+    });
+    $("status").textContent = "Ready";
+    $("go").disabled = false;
+  } catch (err) {
+    console.error(err);
+    $("status").textContent = "Model failed to load: " + err.message;
+  }
+</script>
+</body>
+</html>

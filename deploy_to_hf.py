@@ -109,10 +109,15 @@ transformers>=5.0
 """
 app_py = urllib.request.urlopen(f"{GITHUB_RAW}/app.py").read()
 
-api.create_repo(SPACE_REPO, repo_type="space", space_sdk="gradio", exist_ok=True)
-api.add_space_variable(SPACE_REPO, "MODEL_PATH", MODEL_REPO)
-for path, data in [("app.py", app_py), ("requirements.txt", SPACE_REQUIREMENTS.encode()),
-                   ("README.md", SPACE_README.encode())]:
-    api.upload_file(path_or_fileobj=io.BytesIO(data), path_in_repo=path, repo_id=SPACE_REPO,
-                    repo_type="space", commit_message=f"Add {path}")
-print(f"✅ Space:  https://huggingface.co/spaces/{SPACE_REPO}  (first build takes ~3-5 min)")
+try:
+    api.create_repo(SPACE_REPO, repo_type="space", space_sdk="gradio", exist_ok=True)
+except Exception as e:  # HF requires a PRO plan to host Gradio Spaces (402 Payment Required)
+    print(f"⚠️  Gradio Space not created ({type(e).__name__}). Hugging Face requires PRO for Gradio Spaces;"
+          " run export_onnx.py instead for a free static Space that runs the model in the browser.")
+else:
+    api.add_space_variable(SPACE_REPO, "MODEL_PATH", MODEL_REPO)
+    for path, data in [("app.py", app_py), ("requirements.txt", SPACE_REQUIREMENTS.encode()),
+                       ("README.md", SPACE_README.encode())]:
+        api.upload_file(path_or_fileobj=io.BytesIO(data), path_in_repo=path, repo_id=SPACE_REPO,
+                        repo_type="space", commit_message=f"Add {path}")
+    print(f"✅ Space:  https://huggingface.co/spaces/{SPACE_REPO}  (first build takes ~3-5 min)")
