@@ -1,0 +1,8 @@
+torch>=2.2
+transformers>=5.0
+datasets>=3.0
+scikit-learn>=1.4
+pandas>=2.0
+numpy>=1.26
+matplotlib>=3.8
+gradio>=5.0

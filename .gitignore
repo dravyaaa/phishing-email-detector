@@ -1,0 +1,13 @@
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+.venv/
+venv/
+.env
+# model artifacts (large) - publish to the Hugging Face Hub instead
+phish-model/
+phish-detector/
+*.zip
+*.safetensors
+*.bin
+flagged/
