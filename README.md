@@ -3,6 +3,10 @@
 Binary email classifier (**safe** vs **phishing**) built in Google Colab on a free-tier-class **NVIDIA T4 GPU**. It compares a classic **TF-IDF + Logistic Regression** baseline against a fine-tuned **DistilRoBERTa** transformer, digs into the errors, and ships a **Gradio** web demo.
 
 [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/dravyaaa/phishing-email-detector/blob/main/phishing_email_detector.ipynb)
+[![Live demo](https://img.shields.io/badge/%F0%9F%A4%97%20Live%20demo-Spaces-blue)](https://huggingface.co/spaces/dravaya/phishing-email-detector-demo)
+[![Model](https://img.shields.io/badge/%F0%9F%A4%97%20Model-Hub-yellow)](https://huggingface.co/dravaya/phishing-email-detector)
+
+**▶ Try it:** https://huggingface.co/spaces/dravaya/phishing-email-detector-demo. The model runs entirely in your browser (int8 ONNX via Transformers.js), so pasted emails never leave your device.
 
 ## Results (held-out test set, 1,751 emails)
 
@@ -55,6 +59,21 @@ python app.py                                    # launches the Gradio demo
 ```
 `app.py` also runs unchanged as a [Hugging Face Space](https://huggingface.co/spaces). Push the trained model to the Hub and set `MODEL_PATH=<user>/<model>`.
 
+## Deployment
+
+| Piece | Where | How |
+|---|---|---|
+| Model (PyTorch + ONNX) | [`dravaya/phishing-email-detector`](https://huggingface.co/dravaya/phishing-email-detector) | `deploy_to_hf.py` pushes weights + model card |
+| Browser demo | [`dravaya/phishing-email-detector-demo`](https://huggingface.co/spaces/dravaya/phishing-email-detector-demo) | `export_onnx.py` exports to ONNX, quantizes to int8 (329 MB → 83 MB), verifies against PyTorch, creates a free **static** Space from [`space/index.html`](space/index.html) |
+| Gradio app | local / HF PRO | `python app.py` (Hugging Face now requires PRO to host Gradio Spaces) |
+
+Use the model from Python:
+```python
+from transformers import pipeline
+clf = pipeline("text-classification", model="dravaya/phishing-email-detector", truncation=True, max_length=256)
+clf("Your account has been suspended. Verify your identity at http://secure-login-update.com")
+```
+
 ## Environment notes
 
 Built on Colab with PyTorch 2.14, **transformers 5.22**, and datasets 4.8. Transformers 5 removed `TrainingArguments(warmup_ratio=...)`, so the notebook computes `warmup_steps` instead.
@@ -65,7 +84,6 @@ Built on Colab with PyTorch 2.14, **transformers 5.22**, and datasets 4.8. Trans
 - Strip source artifacts (signatures, dates, `enron`) and retrain to see how much accuracy was shortcut learning
 - Chunk long emails or use a long-context model instead of truncating at 256 tokens
 - Add token-level explanations (SHAP / integrated gradients) to the demo
-- Deploy the demo to a Hugging Face Space
 
 ## Disclaimer
 
